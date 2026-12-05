@@ -16,5 +16,8 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install dependencies
+        run: pip install openai pyyaml
+
       - name: Run tests
         run: python -m unittest discover -s tests -p "test_*.py" -q

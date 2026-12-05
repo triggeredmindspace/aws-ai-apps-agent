@@ -36,7 +36,8 @@ class DailyIterator:
         self.llm = create_llm_client(
             self.config.llm.provider,
             self.config.llm.api_key,
-            self.config.llm.model
+            self.config.llm.model,
+            self.config.llm.base_url
         )
         self.state = StateManager(self.config.project_root / 'data' / 'state.json')
         self.registry = AppRegistry(self.config.project_root / 'data' / 'app_registry.json')

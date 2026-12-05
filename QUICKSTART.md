@@ -18,7 +18,8 @@ cp .env.example .env
 
 Edit `.env` and add your API keys:
 ```env
-ANTHROPIC_API_KEY=sk-ant-xxxxx  # Get from console.anthropic.com
+LLM_PROVIDER=groq
+LLM_API_KEY=gsk_xxxxx          # Free key from console.groq.com/keys
 GITHUB_TOKEN=ghp_xxxxx          # Get from github.com/settings/tokens
 ```
 
@@ -26,7 +27,6 @@ GITHUB_TOKEN=ghp_xxxxx          # Get from github.com/settings/tokens
 
 ```bash
 export GITHUB_TOKEN=your_token_here
-export ANTHROPIC_API_KEY=your_key_here
 python scripts/initialize_repo.py
 ```
 
@@ -64,8 +64,8 @@ After running the daily iteration, you'll have a new AI application with:
 
 1. Push this code to your GitHub repository
 2. Add secrets in Settings → Secrets and variables → Actions:
-   - `ANTHROPIC_API_KEY`
-   - `GITHUB_TOKEN`
+   - `LLM_API_KEY`
+   - `REPO_ACCESS_TOKEN`
 3. The workflow runs automatically at 6 AM UTC daily!
 
 ### Option 2: Local Cron Job
@@ -105,8 +105,9 @@ BUG_FIXES_PER_DAY=3
 ### Use Different LLM
 
 ```env
-LLM_PROVIDER=openai
-OPENAI_API_KEY=sk-xxxxx
+LLM_PROVIDER=openrouter        # or together, huggingface, ollama, custom
+LLM_API_KEY=sk-or-xxxxx
+LLM_MODEL=qwen/qwen-2.5-coder-32b-instruct   # optional model override
 ```
 
 ## 🆘 Need Help?

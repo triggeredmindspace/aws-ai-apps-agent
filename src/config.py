@@ -13,9 +13,10 @@ import yaml
 @dataclass
 class LLMConfig:
     """LLM provider configuration"""
-    provider: str  # 'anthropic' or 'openai'
+    provider: str  # groq, openrouter, together, huggingface, ollama, custom
     api_key: str
-    model: str
+    model: Optional[str] = None
+    base_url: Optional[str] = None
     max_tokens: int = 4096
     temperature: float = 0.7
 
@@ -52,24 +53,14 @@ class Config:
         self.aws_services = self._load_aws_services()
 
     def _load_llm_config(self) -> LLMConfig:
-        provider = os.getenv('LLM_PROVIDER', 'anthropic')
-
-        if provider == 'anthropic':
-            return LLMConfig(
-                provider='anthropic',
-                api_key=os.getenv('ANTHROPIC_API_KEY', ''),
-                model=os.getenv('ANTHROPIC_MODEL', 'claude-sonnet-4-5-20250929'),
-                max_tokens=int(os.getenv('LLM_MAX_TOKENS', '8192')),
-                temperature=float(os.getenv('LLM_TEMPERATURE', '0.7'))
-            )
-        else:
-            return LLMConfig(
-                provider='openai',
-                api_key=os.getenv('OPENAI_API_KEY', ''),
-                model=os.getenv('OPENAI_MODEL', 'gpt-4-turbo'),
-                max_tokens=int(os.getenv('LLM_MAX_TOKENS', '4096')),
-                temperature=float(os.getenv('LLM_TEMPERATURE', '0.7'))
-            )
+        return LLMConfig(
+            provider=os.getenv('LLM_PROVIDER') or 'groq',
+            api_key=os.getenv('LLM_API_KEY', ''),
+            model=os.getenv('LLM_MODEL') or None,
+            base_url=os.getenv('LLM_BASE_URL') or None,
+            max_tokens=int(os.getenv('LLM_MAX_TOKENS', '4096')),
+            temperature=float(os.getenv('LLM_TEMPERATURE', '0.7'))
+        )
 
     def _load_github_config(self) -> GitHubConfig:
         target_repo_path = os.getenv('TARGET_REPO_PATH')

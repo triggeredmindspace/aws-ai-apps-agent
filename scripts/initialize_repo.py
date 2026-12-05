@@ -228,9 +228,8 @@ This directory contains {category_desc.lower()}.
 ### Next Steps
 
 1. Set up GitHub Secrets for daily automation:
-   - `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`
-   - `GITHUB_PAT` (Personal Access Token)
-   - `TARGET_REPO_OWNER` (your GitHub username)
+   - `LLM_API_KEY` (e.g. a free Groq API key)
+   - `REPO_ACCESS_TOKEN` (Personal Access Token)
 
 2. Enable GitHub Actions workflow for daily iterations
 

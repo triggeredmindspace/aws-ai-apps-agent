@@ -26,7 +26,7 @@ This project creates and maintains the [awesome-aws-ai-apps](https://github.com/
 
 - Python 3.10 or higher
 - GitHub account
-- Anthropic API key (for Claude) or OpenAI API key
+- A free API key for an open-source model host (default: [Groq](https://console.groq.com/keys), serving Llama 3.3 70B)
 - Git
 
 ## 🛠️ Setup Instructions
@@ -55,9 +55,12 @@ cp .env.example .env
 Edit `.env` with your actual values:
 
 ```env
-# LLM Provider (choose one)
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=your_api_key_here
+# Open-source LLM provider: groq | openrouter | together | huggingface | ollama | custom
+LLM_PROVIDER=groq
+LLM_API_KEY=your_api_key_here
+# Optional overrides
+# LLM_MODEL=llama-3.3-70b-versatile
+# LLM_BASE_URL=https://api.groq.com/openai/v1
 
 # GitHub Configuration
 GITHUB_TOKEN=your_github_personal_access_token
@@ -66,11 +69,21 @@ TARGET_REPO=awesome-aws-ai-apps
 
 #### Getting API Keys:
 
-**Anthropic API Key:**
-1. Go to [console.anthropic.com](https://console.anthropic.com)
-2. Create an account or sign in
-3. Navigate to API Keys
-4. Create a new API key
+**Open-source LLM API Key (Groq, free tier):**
+1. Go to [console.groq.com/keys](https://console.groq.com/keys)
+2. Sign in
+3. Create a new API key
+
+Any OpenAI-compatible host works. Presets and default models:
+
+| `LLM_PROVIDER` | Default model | Key from |
+|---|---|---|
+| `groq` (default) | `llama-3.3-70b-versatile` | console.groq.com |
+| `openrouter` | `meta-llama/llama-3.3-70b-instruct` | openrouter.ai |
+| `together` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | api.together.ai |
+| `huggingface` | `meta-llama/Llama-3.3-70B-Instruct` | huggingface.co/settings/tokens |
+| `ollama` | `llama3.1` (local, no key) | — |
+| `custom` | set `LLM_MODEL` + `LLM_BASE_URL` | — |
 
 **GitHub Personal Access Token:**
 1. Go to GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)
@@ -88,7 +101,8 @@ For GitHub Actions to work, add these secrets to your repository:
 
 1. Go to your repository → Settings → Secrets and variables → Actions
 2. Add the following secrets:
-   - `ANTHROPIC_API_KEY` - Your Anthropic API key
+   - `LLM_API_KEY` - Your open-source LLM provider API key (e.g. Groq)
+3. Optional: under the **Variables** tab, set `LLM_PROVIDER`, `LLM_MODEL` or `LLM_BASE_URL` to switch provider/model (defaults to Groq + Llama 3.3 70B)
    - `REPO_ACCESS_TOKEN` - Your GitHub Personal Access Token (with repo and workflow permissions)
 
 ### 5. Initialize the Target Repository
@@ -104,7 +118,6 @@ Run the initialization script to create the `awesome-aws-ai-apps` repository:
 **Option B: Run Locally**
 ```bash
 export GITHUB_TOKEN=your_github_token
-export ANTHROPIC_API_KEY=your_api_key
 python scripts/initialize_repo.py
 ```
 
@@ -280,9 +293,8 @@ State is tracked in `data/state.json`:
 
 **Solution:** Ensure you've set up the environment variables correctly:
 ```bash
-export ANTHROPIC_API_KEY=your_key
-# or
-export OPENAI_API_KEY=your_key
+export LLM_PROVIDER=groq
+export LLM_API_KEY=your_key
 ```
 
 ### Issue: "Repository already exists"
@@ -333,8 +345,8 @@ This is an automated system, but contributions to improve the automation logic a
 
 ## 📚 Resources
 
-- [Anthropic API Documentation](https://docs.anthropic.com)
-- [OpenAI API Documentation](https://platform.openai.com/docs)
+- [Groq API Documentation](https://console.groq.com/docs)
+- [OpenRouter Documentation](https://openrouter.ai/docs)
 - [AWS Bedrock Documentation](https://docs.aws.amazon.com/bedrock)
 - [GitHub Actions Documentation](https://docs.github.com/actions)
 

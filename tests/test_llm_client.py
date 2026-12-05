@@ -1,0 +1,67 @@
+import os
+import unittest
+from unittest import mock
+
+try:
+    import openai  # noqa: F401
+    HAS_OPENAI = True
+except ImportError:
+    HAS_OPENAI = False
+
+
+@unittest.skipUnless(HAS_OPENAI, "openai package not installed")
+class TestCreateLLMClient(unittest.TestCase):
+    def test_groq_preset_defaults(self):
+        from src.llm.client import create_llm_client
+        client = create_llm_client("groq", "key")
+        self.assertEqual(client.model, "llama-3.3-70b-versatile")
+        self.assertIn("api.groq.com", str(client.client.base_url))
+
+    def test_model_and_base_url_override(self):
+        from src.llm.client import create_llm_client
+        client = create_llm_client("together", "key", "my-model", "https://example.com/v1")
+        self.assertEqual(client.model, "my-model")
+        self.assertIn("example.com", str(client.client.base_url))
+
+    def test_custom_requires_model(self):
+        from src.llm.client import create_llm_client
+        with self.assertRaises(ValueError):
+            create_llm_client("custom", "key", None, "https://example.com/v1")
+
+    def test_unknown_provider(self):
+        from src.llm.client import create_llm_client
+        with self.assertRaises(ValueError):
+            create_llm_client("anthropic", "key")
+
+    def test_generate_sends_system_and_user_messages(self):
+        from src.llm.client import create_llm_client
+        client = create_llm_client("groq", "key")
+        fake = mock.MagicMock()
+        fake.choices[0].message.content = "ok"
+        with mock.patch.object(client.client.chat.completions, "create", return_value=fake) as create:
+            self.assertEqual(client.generate("hi", system_prompt="sys"), "ok")
+        messages = create.call_args.kwargs["messages"]
+        self.assertEqual(messages, [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": "hi"},
+        ])
+
+
+class TestLLMConfig(unittest.TestCase):
+    def test_defaults_to_groq(self):
+        from src.config import Config
+        with mock.patch.dict(os.environ, {}, clear=True):
+            llm = Config()._load_llm_config()
+        self.assertEqual(llm.provider, "groq")
+        self.assertIsNone(llm.model)
+
+    def test_reads_env(self):
+        from src.config import Config
+        env = {"LLM_PROVIDER": "openrouter", "LLM_API_KEY": "k", "LLM_MODEL": "m", "LLM_BASE_URL": ""}
+        with mock.patch.dict(os.environ, env, clear=True):
+            llm = Config()._load_llm_config()
+        self.assertEqual((llm.provider, llm.api_key, llm.model, llm.base_url), ("openrouter", "k", "m", None))
+
+
+if __name__ == "__main__":
+    unittest.main()

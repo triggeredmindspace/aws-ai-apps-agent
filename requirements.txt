@@ -1,5 +1,4 @@
-# Core LLM providers
-anthropic>=0.18.0
+# OpenAI-compatible SDK (used for Groq / OpenRouter / Together / HF / Ollama)
 openai>=1.12.0
 
 # GitHub API
