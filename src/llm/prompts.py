@@ -2,7 +2,7 @@
 Prompt templates for LLM-based code generation tasks.
 """
 
-from typing import Dict, Any
+from typing import Dict, Any, List
 
 
 class IdeaGenerationPrompts:
@@ -211,6 +211,44 @@ Return a JSON array of issues found:
 ]
 
 If no issues found, return an empty array: []"""
+
+
+class EnhancementPrompts:
+    """Prompts for incremental feature/quality enhancements"""
+
+    @staticmethod
+    def enhancement_system_prompt() -> str:
+        return """You are a senior Python and AWS engineer improving an existing open-source AI application.
+You make one focused, valuable enhancement at a time and keep the app working."""
+
+    @staticmethod
+    def enhance_code_prompt(code: str, app_name: str, recent: List[str]) -> str:
+        avoid = "\n".join(f"- {r}" for r in recent) or "- (none yet)"
+        return f"""Here is app.py from the "{app_name}" application:
+
+```python
+{code}
+```
+
+Pick ONE meaningful enhancement and implement it. Good options:
+- A small new feature that fits the app's purpose
+- Better error handling, retries or input validation for AWS calls
+- Structured logging, configuration via environment variables, or type hints
+- Performance or cost improvements in how AWS services are used
+
+Do not repeat these recent enhancements:
+{avoid}
+
+Rules:
+- Keep all existing functionality working; do not remove features
+- No new third-party dependencies beyond boto3 and the standard library
+- Never hardcode credentials
+
+Respond in exactly this format:
+ENHANCEMENT: <one-line summary of what you changed>
+```python
+<the complete updated app.py>
+```"""
 
 
 class BugFixPrompts:

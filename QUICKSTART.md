@@ -98,8 +98,12 @@ categories:
 
 In `.env`:
 ```env
-NEW_APPS_PER_DAY=2  # Generate 2 apps per day
-BUG_FIXES_PER_DAY=3
+NEW_APPS_PER_RUN=2        # 2 new apps per run
+NEW_APPS_DAYS=mon,thu     # on Mondays and Thursdays
+BUG_FIXES_PER_RUN=1
+BUG_FIXES_DAYS=daily
+IMPROVEMENTS_PER_RUN=1
+IMPROVEMENTS_DAYS=weekdays
 ```
 
 ### Use Different LLM

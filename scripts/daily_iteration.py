@@ -5,8 +5,9 @@ Orchestrates the generation, improvement, and documentation of apps.
 
 import sys
 from pathlib import Path
+import os
 import random
-from typing import List
+from typing import List, Dict
 from datetime import datetime
 
 # Add src to path
@@ -19,12 +20,22 @@ from src.generators.idea_generator import IdeaGenerator
 from src.generators.code_generator import CodeGenerator
 from src.quality.code_reviewer import CodeReviewer
 from src.quality.bug_fixer import BugFixer
+from src.quality.enhancer import Enhancer
 from src.state.state_manager import StateManager
 from src.state.app_registry import AppRegistry
 from src.utils.logger import get_logger, setup_logging
 from src.utils.file_operations import write_files_to_disk
 
 logger = get_logger(__name__)
+
+# Manual-run modes force the named tasks to run regardless of their day schedule.
+MODES = {
+    'auto': set(),
+    'all': {'new_apps', 'bug_fixes', 'improvements'},
+    'new_app_only': {'new_apps'},
+    'fix_bugs_only': {'bug_fixes'},
+    'improve_only': {'improvements'},
+}
 
 
 class DailyIterator:
@@ -49,6 +60,7 @@ class DailyIterator:
         # Initialize quality tools
         self.code_reviewer = CodeReviewer(self.llm)
         self.bug_fixer = BugFixer(self.llm)
+        self.enhancer = Enhancer(self.llm)
 
     def run(self):
         """Run a daily iteration"""
@@ -61,28 +73,51 @@ class DailyIterator:
             'docs_updated': []
         }
 
+        mode = os.getenv('ITERATION_MODE', 'auto') or 'auto'
+        if mode not in MODES:
+            raise ValueError(f"Unknown ITERATION_MODE '{mode}'. Choose one of: {', '.join(MODES)}")
+        forced = MODES[mode]
+        weekday = datetime.now().weekday()
+        gen = self.config.generation
+
+        def should_run(task: str) -> bool:
+            schedule = getattr(gen, task)
+            if mode != 'auto':
+                return task in forced and schedule.count > 0
+            return schedule.runs_on(weekday)
+
+        logger.info(f"Mode: {mode}, weekday: {weekday} (0=Mon)")
+
         try:
-            # 1. Generate new applications (only on designated day, e.g. Monday)
-            today = datetime.now().weekday()  # 0=Monday, 6=Sunday
-            if today == self.config.generation.new_app_day:
-                logger.info("It's new app day! Generating new applications...")
-                new_apps = self._generate_new_apps()
-                iteration_summary['new_apps'] = new_apps
-            else:
-                logger.info(f"Skipping new app generation (runs on day {self.config.generation.new_app_day}, today is {today})")
+            # Snapshot existing apps first so today's new apps aren't fixed/enhanced in the same run
+            existing_apps = self._discover_apps()
+            logger.info(f"Found {len(existing_apps)} existing apps in target repo")
 
-            # 2. Fix bugs in existing apps (if any exist)
-            if self.registry.get_total_apps() > 0 and self.config.generation.bug_fixes_per_day > 0:
+            # 1. Generate new applications
+            if should_run('new_apps'):
+                logger.info("Generating new applications...")
+                iteration_summary['new_apps'] = self._generate_new_apps()
+            else:
+                logger.info("Skipping new app generation today")
+
+            # 2. Fix bugs in existing apps
+            if existing_apps and should_run('bug_fixes'):
                 logger.info("Reviewing and fixing bugs...")
-                bugs_fixed = self._fix_bugs()
-                iteration_summary['bugs_fixed'] = bugs_fixed
+                iteration_summary['bugs_fixed'] = self._fix_bugs(existing_apps)
             else:
-                logger.info("No existing apps to review yet")
+                logger.info("Skipping bug fixes today")
 
-            # 3. Record iteration
+            # 3. Enhance existing apps
+            if existing_apps and should_run('improvements'):
+                logger.info("Enhancing existing apps...")
+                iteration_summary['improvements'] = self._enhance_apps(existing_apps)
+            else:
+                logger.info("Skipping enhancements today")
+
+            # 4. Record iteration
             self.state.record_iteration(iteration_summary)
 
-            # 4. Generate commit message
+            # 5. Generate commit message
             commit_msg = self._generate_commit_message(iteration_summary)
             self._save_commit_message(commit_msg)
 
@@ -102,7 +137,7 @@ class DailyIterator:
             logger.error("TARGET_REPO_PATH not set in environment")
             return new_apps
 
-        for _ in range(self.config.generation.new_apps_per_week):
+        for _ in range(self.config.generation.new_apps.count):
             try:
                 # Select category
                 category = self._select_category()
@@ -142,23 +177,30 @@ class DailyIterator:
 
         return new_apps
 
-    def _fix_bugs(self) -> List[str]:
+    def _discover_apps(self) -> List[Dict[str, str]]:
+        """Find apps in the target repo (<category>/<app>/app.py), which is the source of truth."""
+        target_path = self.config.github.target_repo_path
+        if not target_path or not target_path.exists():
+            return []
+
+        names = {a['path']: a['name'] for a in self.registry.get_all_apps()}
+        apps = []
+        for app_file in sorted(target_path.glob('*/*/app.py')):
+            rel = app_file.parent.relative_to(target_path)
+            if any(part.startswith('.') for part in rel.parts):
+                continue
+            path = rel.as_posix()
+            apps.append({
+                'name': names.get(path) or rel.name.replace('-', ' ').title(),
+                'path': path
+            })
+        return apps
+
+    def _fix_bugs(self, apps: List[Dict[str, str]]) -> List[str]:
         """Fix bugs in existing applications"""
         bugs_fixed = []
         target_path = self.config.github.target_repo_path
-
-        if not target_path:
-            return bugs_fixed
-
-        # Get random apps to review
-        apps = self.registry.get_all_apps()
-        if not apps:
-            return bugs_fixed
-
-        apps_to_review = random.sample(
-            apps,
-            min(self.config.generation.bug_fixes_per_day, len(apps))
-        )
+        apps_to_review = random.sample(apps, min(self.config.generation.bug_fixes.count, len(apps)))
 
         for app in apps_to_review:
             try:
@@ -179,6 +221,42 @@ class DailyIterator:
                 logger.error(f"Failed to review/fix {app.get('name', 'unknown')}: {e}")
 
         return bugs_fixed
+
+    def _enhance_apps(self, apps: List[Dict[str, str]]) -> List[str]:
+        """Apply one enhancement to each of a few randomly chosen apps"""
+        improvements = []
+        target_path = self.config.github.target_repo_path
+        chosen = random.sample(apps, min(self.config.generation.improvements.count, len(apps)))
+
+        for app in chosen:
+            app_path = target_path / app['path']
+            changelog = app_path / 'CHANGELOG.md'
+            try:
+                recent = self._recent_changelog_entries(changelog)
+                summary = self.enhancer.enhance_app(app_path, app['name'], recent)
+                if summary:
+                    self._append_changelog(changelog, summary)
+                    improvements.append(f"{app['name']}: {summary}")
+                    self.state.update_stats('total_improvements')
+                    logger.info(f"✅ Enhanced {app['name']}: {summary}")
+            except Exception as e:
+                logger.error(f"Failed to enhance {app['name']}: {e}")
+
+        return improvements
+
+    @staticmethod
+    def _recent_changelog_entries(changelog: Path, limit: int = 10) -> List[str]:
+        if not changelog.exists():
+            return []
+        entries = [l[2:].split(': ', 1)[-1] for l in changelog.read_text(encoding='utf-8').splitlines() if l.startswith('- ')]
+        return entries[-limit:]
+
+    @staticmethod
+    def _append_changelog(changelog: Path, summary: str):
+        if not changelog.exists():
+            changelog.write_text("# Changelog\n\n", encoding='utf-8')
+        with open(changelog, 'a', encoding='utf-8') as f:
+            f.write(f"- {datetime.now().date().isoformat()}: {summary}\n")
 
     def _select_category(self) -> str:
         """Select a category based on priority and balance"""
@@ -239,10 +317,12 @@ class DailyIterator:
 
         # Add detailed body
         body_parts = []
-        if summary['new_apps']:
-            body_parts.append("\nNew applications:")
-            for app in summary['new_apps']:
-                body_parts.append(f"- {app}")
+        for key, title in (('new_apps', 'New applications'),
+                           ('bugs_fixed', 'Bug fixes'),
+                           ('improvements', 'Enhancements')):
+            if summary[key]:
+                body_parts.append(f"\n{title}:")
+                body_parts.extend(f"- {item}" for item in summary[key])
 
         if body_parts:
             message += "\n" + "\n".join(body_parts)

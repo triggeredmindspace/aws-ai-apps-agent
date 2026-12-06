@@ -200,16 +200,24 @@ services:
     priority: 1  # 1-3, higher = more frequently used
 ```
 
-### Adjust Generation Rates
+### Adjust Schedules
 
-In your `.env` file, customize how many items are generated daily:
+Each daily task has a per-run count and a day schedule. Set these as repository **Variables**
+(Settings → Secrets and variables → Actions → Variables) or in `.env` locally. Unset values use the defaults.
 
-```env
-NEW_APPS_PER_DAY=1
-BUG_FIXES_PER_DAY=2
-IMPROVEMENTS_PER_DAY=1
-DOC_UPDATES_PER_DAY=1
-```
+| Task | Count variable | Days variable | Default |
+|---|---|---|---|
+| New apps | `NEW_APPS_PER_RUN` | `NEW_APPS_DAYS` | 1 app on `mon` |
+| Bug fixes | `BUG_FIXES_PER_RUN` | `BUG_FIXES_DAYS` | 1 app `daily` |
+| Enhancements | `IMPROVEMENTS_PER_RUN` | `IMPROVEMENTS_DAYS` | 1 app `daily` |
+
+Days accept `daily`, `weekdays`, `weekends`, `never`, or a list like `mon,wed,fri` (or `0,2,4`, 0 = Monday).
+Set a count to `0` to turn a task off.
+
+Each enhancement is recorded in the app's `CHANGELOG.md`, which is also used so the same enhancement isn't repeated.
+
+When running the workflow manually, the **mode** input forces tasks regardless of day:
+`auto` (follow schedules), `all`, `new_app_only`, `fix_bugs_only`, `improve_only`.
 
 ## 🏃 Running Locally
 

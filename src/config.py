@@ -29,14 +29,52 @@ class GitHubConfig:
     target_repo_path: Optional[Path] = None
 
 
+WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+
+
+def parse_days(value: str) -> frozenset:
+    """
+    Parse a schedule like "daily", "never", "mon", "mon,wed,fri", "weekdays",
+    "weekends" or "0,3" (0=Monday) into a set of weekday numbers.
+    """
+    value = (value or '').strip().lower()
+    if value in ('daily', 'everyday', 'all', '*'):
+        return frozenset(range(7))
+    if value in ('', 'never', 'none', 'off'):
+        return frozenset()
+    if value == 'weekdays':
+        return frozenset(range(5))
+    if value == 'weekends':
+        return frozenset({5, 6})
+
+    days = set()
+    for part in value.split(','):
+        part = part.strip()[:3]
+        if part.isdigit() and 0 <= int(part) <= 6:
+            days.add(int(part))
+        elif part in WEEKDAYS:
+            days.add(WEEKDAYS.index(part))
+        else:
+            raise ValueError(f"Invalid day '{part}' in schedule '{value}'")
+    return frozenset(days)
+
+
+@dataclass
+class TaskSchedule:
+    """How many items a task handles per run, and on which weekdays it runs"""
+    count: int
+    days: frozenset
+
+    def runs_on(self, weekday: int) -> bool:
+        return self.count > 0 and weekday in self.days
+
+
 @dataclass
 class GenerationConfig:
     """Generation behavior configuration"""
-    new_apps_per_week: int = 1
-    new_app_day: int = 1  # Monday (0=Mon, 6=Sun)
-    bug_fixes_per_day: int = 1
-    improvements_per_day: int = 1
-    doc_updates_per_day: int = 0
+    new_apps: TaskSchedule = field(default_factory=lambda: TaskSchedule(1, parse_days('mon')))
+    bug_fixes: TaskSchedule = field(default_factory=lambda: TaskSchedule(1, parse_days('daily')))
+    improvements: TaskSchedule = field(default_factory=lambda: TaskSchedule(1, parse_days('daily')))
     preferred_frameworks: list = field(default_factory=list)
     preferred_aws_services: list = field(default_factory=list)
 
@@ -71,12 +109,16 @@ class Config:
         )
 
     def _load_generation_config(self) -> GenerationConfig:
+        def schedule(prefix: str, count: str, days: str) -> TaskSchedule:
+            return TaskSchedule(
+                count=int(os.getenv(f'{prefix}_PER_RUN') or count),
+                days=parse_days(os.getenv(f'{prefix}_DAYS') or days)
+            )
+
         return GenerationConfig(
-            new_apps_per_week=int(os.getenv('NEW_APPS_PER_WEEK', '1')),
-            new_app_day=int(os.getenv('NEW_APP_DAY', '0')),  # 0=Monday
-            bug_fixes_per_day=int(os.getenv('BUG_FIXES_PER_DAY', '1')),
-            improvements_per_day=int(os.getenv('IMPROVEMENTS_PER_DAY', '1')),
-            doc_updates_per_day=int(os.getenv('DOC_UPDATES_PER_DAY', '0'))
+            new_apps=schedule('NEW_APPS', '1', 'mon'),
+            bug_fixes=schedule('BUG_FIXES', '1', 'daily'),
+            improvements=schedule('IMPROVEMENTS', '1', 'daily')
         )
 
     def _load_categories(self) -> dict:

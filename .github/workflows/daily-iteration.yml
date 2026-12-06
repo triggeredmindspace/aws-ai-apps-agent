@@ -13,8 +13,10 @@ on:
         type: choice
         options:
           - auto
+          - all
           - new_app_only
           - fix_bugs_only
+          - improve_only
 
 permissions:
   contents: write
@@ -57,6 +59,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.REPO_ACCESS_TOKEN }}
           TARGET_REPO_PATH: ${{ github.workspace }}/target-repo
           ITERATION_MODE: ${{ github.event.inputs.mode || 'auto' }}
+          # Schedules: set as repo Variables to change without editing code
+          NEW_APPS_PER_RUN: ${{ vars.NEW_APPS_PER_RUN }}
+          NEW_APPS_DAYS: ${{ vars.NEW_APPS_DAYS }}
+          BUG_FIXES_PER_RUN: ${{ vars.BUG_FIXES_PER_RUN }}
+          BUG_FIXES_DAYS: ${{ vars.BUG_FIXES_DAYS }}
+          IMPROVEMENTS_PER_RUN: ${{ vars.IMPROVEMENTS_PER_RUN }}
+          IMPROVEMENTS_DAYS: ${{ vars.IMPROVEMENTS_DAYS }}
         run: |
           cd automation
           python scripts/daily_iteration.py
