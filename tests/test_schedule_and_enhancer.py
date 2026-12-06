@@ -98,3 +98,35 @@ class TestDiscoverApps(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNoPlaceholderApps(unittest.TestCase):
+    def test_idea_generator_raises_instead_of_fallback(self):
+        from src.generators.idea_generator import IdeaGenerator
+        llm = mock.MagicMock()
+        llm.generate.side_effect = RuntimeError("401 Invalid API Key")
+        registry = mock.MagicMock()
+        registry.get_apps_by_category.return_value = []
+        registry.get_total_apps.return_value = 0
+        with self.assertRaises(RuntimeError):
+            IdeaGenerator(llm, registry).generate_idea("rag_on_aws", ["s3"])
+
+    def test_code_generator_raises_without_app_code(self):
+        from src.generators.code_generator import CodeGenerator
+        llm = mock.MagicMock()
+        llm.generate_batch.return_value = {"app_code": "", "readme": "", "cloudformation": ""}
+        idea = {"name": "Demo", "description": "d", "features": [], "aws_services": ["s3"]}
+        with self.assertRaises(RuntimeError):
+            CodeGenerator(llm).generate_app(idea, "rag_on_aws", Path("."))
+
+    def test_run_fails_fast_when_llm_check_fails(self):
+        from scripts.daily_iteration import DailyIterator
+        it = DailyIterator.__new__(DailyIterator)
+        it.config = mock.MagicMock()
+        it.llm = mock.MagicMock()
+        it.llm.generate.side_effect = RuntimeError("401 Invalid API Key")
+        it._generate_new_apps = mock.MagicMock()
+        with mock.patch.dict(os.environ, {"ITERATION_MODE": "all"}):
+            with self.assertRaises(RuntimeError):
+                it.run()
+        it._generate_new_apps.assert_not_called()

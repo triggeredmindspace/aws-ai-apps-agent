@@ -75,9 +75,7 @@ class IdeaGenerator:
             except Exception as e:
                 logger.error(f"Error generating idea (attempt {attempt + 1}/{max_retries}): {e}")
 
-        # If all retries failed, return a fallback idea
-        logger.warning("Failed to generate unique idea after retries, using fallback")
-        return self._create_fallback_idea(category, aws_services)
+        raise RuntimeError(f"Could not generate a unique idea for {category} after {max_retries} attempts")
 
     def _parse_idea_response(self, response: str) -> Dict[str, Any]:
         """Parse LLM response into structured idea"""
@@ -128,36 +126,3 @@ class IdeaGenerator:
                     return False
 
         return True
-
-    def _create_fallback_idea(self, category: str, aws_services: List[str]) -> Dict[str, Any]:
-        """Create a fallback idea when generation fails"""
-        import random
-
-        fallback_ideas = {
-            'bedrock_ai_agents': [
-                {
-                    'name': 'AWS Bedrock Content Moderator',
-                    'description': 'AI-powered content moderation system using AWS Bedrock for analyzing and filtering user-generated content in real-time.',
-                    'features': ['Real-time content analysis', 'Multi-language support', 'Custom moderation rules', 'API integration'],
-                    'use_case': 'Social media platforms and community forums',
-                    'difficulty': 'intermediate'
-                }
-            ],
-            'rag_on_aws': [
-                {
-                    'name': 'AWS Legal Document RAG Assistant',
-                    'description': 'Retrieval-augmented generation system for legal document analysis using AWS Bedrock and OpenSearch.',
-                    'features': ['Document ingestion', 'Semantic search', 'Citation tracking', 'Multi-document queries'],
-                    'use_case': 'Law firms and legal research',
-                    'difficulty': 'advanced'
-                }
-            ]
-        }
-
-        ideas = fallback_ideas.get(category, fallback_ideas['bedrock_ai_agents'])
-        fallback = random.choice(ideas).copy()
-        fallback['aws_services'] = aws_services
-        fallback['frameworks'] = ['streamlit', 'langchain']
-        fallback['estimated_cost'] = 'Medium - based on API usage'
-
-        return fallback

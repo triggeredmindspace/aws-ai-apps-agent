@@ -87,6 +87,7 @@ class DailyIterator:
             return schedule.runs_on(weekday)
 
         logger.info(f"Mode: {mode}, weekday: {weekday} (0=Mon)")
+        self._check_llm()
 
         try:
             # Snapshot existing apps first so today's new apps aren't fixed/enhanced in the same run
@@ -127,6 +128,18 @@ class DailyIterator:
         except Exception as e:
             logger.error(f"Daily iteration failed: {e}", exc_info=True)
             raise
+
+    def _check_llm(self):
+        """Fail fast on a bad key/model/provider so nothing half-generated gets committed."""
+        llm = self.config.llm
+        logger.info(f"LLM provider: {llm.provider}, model: {getattr(self.llm, 'model', llm.model)}")
+        try:
+            self.llm.generate("Reply with OK.", max_tokens=200)
+        except Exception as e:
+            raise RuntimeError(
+                f"LLM check failed ({llm.provider}): {e}. "
+                "Check the LLM_API_KEY secret and the LLM_PROVIDER / LLM_MODEL repository variables."
+            ) from e
 
     def _generate_new_apps(self) -> List[str]:
         """Generate new applications"""

@@ -63,7 +63,9 @@ class CodeGenerator:
 
         # 1. Main application file
         code = batch_results.get("app_code", "")
-        files['app.py'] = self._extract_code_block(code) if code else self._generate_fallback_app_code(idea)
+        if not code.strip():
+            raise RuntimeError(f"LLM returned no application code for {idea['name']}")
+        files['app.py'] = self._extract_code_block(code)
 
         # 2. Requirements.txt (no LLM needed)
         files['requirements.txt'] = self._generate_requirements(idea)
@@ -86,26 +88,6 @@ class CodeGenerator:
 
         logger.info(f"Generated {len(files)} files for {idea['name']}")
         return files
-
-    def _generate_main_app(self, idea: Dict[str, Any]) -> str:
-        """Generate the main application Python file"""
-        try:
-            prompt = self.prompts.generate_app_code_prompt(idea)
-            system_prompt = self.prompts.code_generation_system_prompt()
-
-            code = self.llm.generate(
-                prompt=prompt,
-                system_prompt=system_prompt,
-                temperature=0.3,  # Lower temperature for more predictable code
-                max_tokens=2048
-            )
-
-            # Clean and extract code
-            code = self._extract_code_block(code)
-            return code
-        except Exception as e:
-            logger.error(f"Error generating main app code: {e}")
-            return self._generate_fallback_app_code(idea)
 
     def _generate_requirements(self, idea: Dict[str, Any]) -> str:
         """Generate requirements.txt based on app needs"""
@@ -282,47 +264,6 @@ echo "Deployment complete!"
     def _slugify(self, text: str) -> str:
         """Convert text to URL-friendly slug"""
         return text.lower().replace(' ', '-').replace('_', '-')
-
-    def _generate_fallback_app_code(self, idea: Dict[str, Any]) -> str:
-        """Generate fallback application code"""
-        return f"""\"\"\"
-{idea['name']}
-
-{idea['description']}
-\"\"\"
-
-import boto3
-import streamlit as st
-from dotenv import load_dotenv
-import os
-
-# Load environment variables
-load_dotenv()
-
-
-class App:
-    def __init__(self):
-        self.aws_region = os.getenv('AWS_REGION', 'us-east-1')
-        self.setup_aws_clients()
-
-    def setup_aws_clients(self):
-        \"\"\"Initialize AWS service clients\"\"\"
-        # TODO: Initialize AWS clients for: {', '.join(idea.get('aws_services', []))}
-        pass
-
-    def run(self):
-        \"\"\"Main application logic\"\"\"
-        st.title("{idea['name']}")
-        st.write("{idea['description']}")
-
-        # TODO: Implement features:
-        {chr(10).join(f'        # - {feature}' for feature in idea.get('features', []))}
-
-
-if __name__ == "__main__":
-    app = App()
-    app.run()
-"""
 
     def _generate_fallback_readme(self, idea: Dict[str, Any]) -> str:
         """Generate fallback README"""
