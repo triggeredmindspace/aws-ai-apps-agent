@@ -14,8 +14,14 @@ class TestCreateLLMClient(unittest.TestCase):
     def test_groq_preset_defaults(self):
         from src.llm.client import create_llm_client
         client = create_llm_client("groq", "key")
-        self.assertEqual(client.model, "llama-3.3-70b-versatile")
+        self.assertEqual(client.model, "openai/gpt-oss-120b")
         self.assertIn("api.groq.com", str(client.client.base_url))
+        self.assertEqual(client.extra_body, {"reasoning_effort": "low"})
+
+    def test_model_override_drops_preset_extra_body(self):
+        from src.llm.client import create_llm_client
+        client = create_llm_client("groq", "key", "qwen/qwen3.6-27b")
+        self.assertIsNone(client.extra_body)
 
     def test_model_and_base_url_override(self):
         from src.llm.client import create_llm_client

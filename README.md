@@ -26,7 +26,7 @@ This project creates and maintains the [awesome-aws-ai-apps](https://github.com/
 
 - Python 3.10 or higher
 - GitHub account
-- A free API key for an open-source model host (default: [Groq](https://console.groq.com/keys), serving Llama 3.3 70B)
+- A free API key for an open-source model host (default: [Groq](https://console.groq.com/keys), serving the open-weight `gpt-oss-120b`)
 - Git
 
 ## 🛠️ Setup Instructions
@@ -59,7 +59,7 @@ Edit `.env` with your actual values:
 LLM_PROVIDER=groq
 LLM_API_KEY=your_api_key_here
 # Optional overrides
-# LLM_MODEL=llama-3.3-70b-versatile
+# LLM_MODEL=openai/gpt-oss-120b
 # LLM_BASE_URL=https://api.groq.com/openai/v1
 
 # GitHub Configuration
@@ -78,7 +78,7 @@ Any OpenAI-compatible host works. Presets and default models:
 
 | `LLM_PROVIDER` | Default model | Key from |
 |---|---|---|
-| `groq` (default) | `llama-3.3-70b-versatile` | console.groq.com |
+| `groq` (default) | `openai/gpt-oss-120b` | console.groq.com |
 | `openrouter` | `meta-llama/llama-3.3-70b-instruct` | openrouter.ai |
 | `together` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | api.together.ai |
 | `huggingface` | `meta-llama/Llama-3.3-70B-Instruct` | huggingface.co/settings/tokens |
@@ -102,7 +102,7 @@ For GitHub Actions to work, add these secrets to your repository:
 1. Go to your repository → Settings → Secrets and variables → Actions
 2. Add the following secrets:
    - `LLM_API_KEY` - Your open-source LLM provider API key (e.g. Groq)
-3. Optional: under the **Variables** tab, set `LLM_PROVIDER`, `LLM_MODEL` or `LLM_BASE_URL` to switch provider/model (defaults to Groq + Llama 3.3 70B)
+3. Optional: under the **Variables** tab, set `LLM_PROVIDER`, `LLM_MODEL` or `LLM_BASE_URL` to switch provider/model (defaults to Groq + `openai/gpt-oss-120b`)
    - `REPO_ACCESS_TOKEN` - Your GitHub Personal Access Token (with repo and workflow permissions)
 
 ### 5. Initialize the Target Repository

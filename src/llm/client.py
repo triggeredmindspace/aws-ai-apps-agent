@@ -14,7 +14,9 @@ logger = get_logger(__name__)
 PROVIDER_PRESETS = {
     "groq": {
         "base_url": "https://api.groq.com/openai/v1",
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-120b",
+        # gpt-oss reasoning tokens count against max_tokens; keep them small
+        "extra_body": {"reasoning_effort": "low"},
     },
     "openrouter": {
         "base_url": "https://openrouter.ai/api/v1",
@@ -86,7 +88,8 @@ class OpenAICompatibleClient(LLMClient):
         model: str,
         base_url: Optional[str] = None,
         max_retries: int = 5,
-        timeout: float = 120.0
+        timeout: float = 120.0,
+        extra_body: Optional[dict] = None
     ):
         try:
             from openai import OpenAI
@@ -101,6 +104,7 @@ class OpenAICompatibleClient(LLMClient):
             timeout=timeout
         )
         self.model = model
+        self.extra_body = extra_body
 
     def generate(
         self,
@@ -133,7 +137,8 @@ class OpenAICompatibleClient(LLMClient):
                 model=self.model,
                 messages=full_messages,
                 temperature=temperature,
-                max_tokens=max_tokens
+                max_tokens=max_tokens,
+                extra_body=self.extra_body
             )
             return response.choices[0].message.content or ""
         except Exception as e:
@@ -153,10 +158,13 @@ def create_llm_client(
     """
     preset = PROVIDER_PRESETS.get(provider)
     if preset:
+        chosen_model = model or preset["model"]
         return OpenAICompatibleClient(
             api_key,
-            model or preset["model"],
-            base_url or preset["base_url"]
+            chosen_model,
+            base_url or preset["base_url"],
+            # preset extras are model-specific, so drop them when the model is overridden
+            extra_body=preset.get("extra_body") if chosen_model == preset["model"] else None
         )
     if provider in ("custom", "openai"):
         if not model:
