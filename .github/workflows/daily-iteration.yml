@@ -49,11 +49,22 @@ jobs:
           cd automation
           pip install -r requirements.txt
 
+      - name: Show configuration
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+          PROVIDER_SECRET_SET: ${{ secrets.LLM_PROVIDER != '' }}
+          MODEL_SECRET_SET: ${{ secrets.LLM_MODEL != '' }}
+        run: |
+          echo "Repository: ${{ github.repository }}  ref: ${{ github.ref }}  event: ${{ github.event_name }}"
+          echo "Repository/organization variables visible to this run:"
+          echo "$VARS_JSON"
+          echo "LLM_PROVIDER secret set: $PROVIDER_SECRET_SET, LLM_MODEL secret set: $MODEL_SECRET_SET"
+
       - name: Run daily iteration
         env:
-          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'groq' }}
-          LLM_MODEL: ${{ vars.LLM_MODEL }}
-          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || secrets.LLM_PROVIDER || 'groq' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL || secrets.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || secrets.LLM_BASE_URL }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.REPO_ACCESS_TOKEN }}
           TARGET_REPO_PATH: ${{ github.workspace }}/target-repo
