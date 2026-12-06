@@ -14,8 +14,9 @@ logger = get_logger(__name__)
 class BugFixer:
     """Fix bugs in code automatically"""
 
-    def __init__(self, llm_client: LLMClient):
+    def __init__(self, llm_client: LLMClient, max_tokens: int = 4096):
         self.llm = llm_client
+        self.max_tokens = max_tokens
         self.prompts = BugFixPrompts()
 
     def fix_issues(
@@ -66,7 +67,7 @@ class BugFixer:
                 fixed_code = self.llm.generate(
                     prompt=prompt,
                     temperature=0.2,
-                    max_tokens=4096
+                    max_tokens=self.max_tokens
                 )
 
                 # Extract code from response

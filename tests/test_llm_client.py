@@ -23,6 +23,15 @@ class TestCreateLLMClient(unittest.TestCase):
         client = create_llm_client("groq", "key", "qwen/qwen3.6-27b")
         self.assertIsNone(client.extra_body)
 
+    def test_openrouter_sends_reasoning_effort(self):
+        from src.llm.client import create_llm_client
+        client = create_llm_client("openrouter", "key", "nvidia/some-model:free")
+        self.assertEqual(client.extra_body, {"reasoning": {"effort": "low"}})
+        client = create_llm_client("openrouter", "key", "m", reasoning_effort="high")
+        self.assertEqual(client.extra_body, {"reasoning": {"effort": "high"}})
+        client = create_llm_client("openrouter", "key", "m", reasoning_effort="off")
+        self.assertIsNone(client.extra_body)
+
     def test_model_and_base_url_override(self):
         from src.llm.client import create_llm_client
         client = create_llm_client("together", "key", "my-model", "https://example.com/v1")

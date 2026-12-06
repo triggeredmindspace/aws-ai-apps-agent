@@ -15,8 +15,6 @@ PROVIDER_PRESETS = {
     "groq": {
         "base_url": "https://api.groq.com/openai/v1",
         "model": "openai/gpt-oss-120b",
-        # gpt-oss reasoning tokens count against max_tokens; keep them small
-        "extra_body": {"reasoning_effort": "low"},
     },
     "openrouter": {
         "base_url": "https://openrouter.ai/api/v1",
@@ -140,17 +138,43 @@ class OpenAICompatibleClient(LLMClient):
                 max_tokens=max_tokens,
                 extra_body=self.extra_body
             )
-            return response.choices[0].message.content or ""
+            choice = response.choices[0]
+            if choice.finish_reason == "length":
+                logger.warning(
+                    f"Response from {self.model} was cut off at max_tokens={max_tokens}; "
+                    "raise LLM_MAX_TOKENS or lower LLM_REASONING_EFFORT"
+                )
+            return choice.message.content or ""
         except Exception as e:
             logger.error(f"LLM API error ({self.model}): {e}")
             raise
+
+
+def _reasoning_body(provider: str, model: str, effort: Optional[str]) -> Optional[dict]:
+    """
+    Reasoning tokens count against max_tokens, so reasoning models are asked to think
+    briefly unless LLM_REASONING_EFFORT says otherwise ("off" sends nothing).
+    """
+    if effort in ("off", "none"):
+        return None
+    if provider == "openrouter":
+        # OpenRouter ignores this for models that don't reason.
+        return {"reasoning": {"effort": effort or "low"}}
+    if provider == "groq":
+        # Groq rejects reasoning params on non-reasoning models, so only default it for gpt-oss.
+        if effort:
+            return {"reasoning_effort": effort}
+        if model.startswith("openai/gpt-oss"):
+            return {"reasoning_effort": "low"}
+    return None
 
 
 def create_llm_client(
     provider: str,
     api_key: str,
     model: Optional[str] = None,
-    base_url: Optional[str] = None
+    base_url: Optional[str] = None,
+    reasoning_effort: Optional[str] = None
 ) -> LLMClient:
     """
     Create an LLM client. `provider` is a preset name (groq, openrouter, together,
@@ -163,8 +187,7 @@ def create_llm_client(
             api_key,
             chosen_model,
             base_url or preset["base_url"],
-            # preset extras are model-specific, so drop them when the model is overridden
-            extra_body=preset.get("extra_body") if chosen_model == preset["model"] else None
+            extra_body=_reasoning_body(provider, chosen_model, reasoning_effort)
         )
     if provider in ("custom", "openai"):
         if not model:

@@ -48,7 +48,8 @@ class DailyIterator:
             self.config.llm.provider,
             self.config.llm.api_key,
             self.config.llm.model,
-            self.config.llm.base_url
+            self.config.llm.base_url,
+            self.config.llm.reasoning_effort
         )
         self.state = StateManager(self.config.project_root / 'data' / 'state.json')
         self.registry = AppRegistry(self.config.project_root / 'data' / 'app_registry.json')
@@ -59,8 +60,8 @@ class DailyIterator:
 
         # Initialize quality tools
         self.code_reviewer = CodeReviewer(self.llm)
-        self.bug_fixer = BugFixer(self.llm)
-        self.enhancer = Enhancer(self.llm)
+        self.bug_fixer = BugFixer(self.llm, self.config.llm.max_tokens)
+        self.enhancer = Enhancer(self.llm, self.config.llm.max_tokens)
 
     def run(self):
         """Run a daily iteration"""

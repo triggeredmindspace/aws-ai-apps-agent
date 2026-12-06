@@ -19,8 +19,9 @@ MIN_LENGTH_RATIO = 0.6
 class Enhancer:
     """Apply one focused enhancement to an app's app.py"""
 
-    def __init__(self, llm_client: LLMClient):
+    def __init__(self, llm_client: LLMClient, max_tokens: int = 4096):
         self.llm = llm_client
+        self.max_tokens = max_tokens
         self.prompts = EnhancementPrompts()
 
     def enhance_app(self, app_path: Path, app_name: str, recent: Optional[List[str]] = None) -> Optional[str]:
@@ -35,7 +36,7 @@ class Enhancer:
             prompt=self.prompts.enhance_code_prompt(original, app_name, recent or []),
             system_prompt=self.prompts.enhancement_system_prompt(),
             temperature=0.4,
-            max_tokens=4096
+            max_tokens=self.max_tokens
         )
 
         summary, code = self._parse_response(response)
