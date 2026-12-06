@@ -18,7 +18,6 @@ class LLMConfig:
     model: Optional[str] = None
     base_url: Optional[str] = None
     reasoning_effort: Optional[str] = None  # low | medium | high | off
-    max_tokens: int = 4096
     temperature: float = 0.7
 
 
@@ -98,7 +97,6 @@ class Config:
             model=os.getenv('LLM_MODEL') or None,
             base_url=os.getenv('LLM_BASE_URL') or None,
             reasoning_effort=(os.getenv('LLM_REASONING_EFFORT') or '').strip().lower() or None,
-            max_tokens=int(os.getenv('LLM_MAX_TOKENS', '4096')),
             temperature=float(os.getenv('LLM_TEMPERATURE', '0.7'))
         )
 

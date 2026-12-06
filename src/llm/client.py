@@ -142,7 +142,7 @@ class OpenAICompatibleClient(LLMClient):
             if choice.finish_reason == "length":
                 logger.warning(
                     f"Response from {self.model} was cut off at max_tokens={max_tokens}; "
-                    "raise LLM_MAX_TOKENS or lower LLM_REASONING_EFFORT"
+                    "lower LLM_REASONING_EFFORT"
                 )
             return choice.message.content or ""
         except Exception as e:

@@ -85,9 +85,8 @@ Any OpenAI-compatible host works. Presets and default models:
 | `ollama` | `llama3.1` (local, no key) | — |
 | `custom` | set `LLM_MODEL` + `LLM_BASE_URL` | — |
 
-Reasoning models (e.g. `gpt-oss`, Nemotron) spend part of the reply budget thinking. Two optional settings control this:
-`LLM_REASONING_EFFORT` (`low` by default for OpenRouter and Groq's `gpt-oss`; `medium`, `high` or `off`) and
-`LLM_MAX_TOKENS` (default `4096`; raise to `8192` if the log warns that responses were cut off).
+Reasoning models (e.g. `gpt-oss`, Nemotron) spend part of the reply budget thinking. The optional
+`LLM_REASONING_EFFORT` setting controls this: `low` by default for OpenRouter and Groq's `gpt-oss`; `medium`, `high` or `off`.
 
 **GitHub Personal Access Token:**
 1. Go to GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)

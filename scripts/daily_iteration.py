@@ -60,8 +60,8 @@ class DailyIterator:
 
         # Initialize quality tools
         self.code_reviewer = CodeReviewer(self.llm)
-        self.bug_fixer = BugFixer(self.llm, self.config.llm.max_tokens)
-        self.enhancer = Enhancer(self.llm, self.config.llm.max_tokens)
+        self.bug_fixer = BugFixer(self.llm)
+        self.enhancer = Enhancer(self.llm)
 
     def run(self):
         """Run a daily iteration"""
