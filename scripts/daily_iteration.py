@@ -28,9 +28,12 @@ from src.utils.file_operations import write_files_to_disk
 
 logger = get_logger(__name__)
 
-# 'auto' follows each task's day schedule; 'all' runs every enabled task now.
+# 'auto' (scheduled runs) follows each task's day schedule; the others run their tasks now.
 MODES = {
     'auto': set(),
+    'bug_fixes': {'bug_fixes'},
+    'improvements': {'improvements'},
+    'new_app': {'new_apps'},
     'all': {'new_apps', 'bug_fixes', 'improvements'},
 }
 

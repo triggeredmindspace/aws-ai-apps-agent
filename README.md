@@ -216,8 +216,8 @@ Set a count to `0` to turn a task off.
 
 Each enhancement is recorded in the app's `CHANGELOG.md`, which is also used so the same enhancement isn't repeated.
 
-When running the workflow manually, pick a **mode**: `auto` follows the schedules above,
-`all` runs every enabled task (new app, bug fix, enhancement) right away regardless of day.
+Scheduled runs follow the day schedules above. When running the workflow manually, pick a **mode**
+to run right away regardless of day: `bug_fixes`, `improvements`, `new_app`, or `all`.
 
 ## 🏃 Running Locally
 
