@@ -14,9 +14,6 @@ on:
         options:
           - auto
           - all
-          - new_app_only
-          - fix_bugs_only
-          - improve_only
 
 permissions:
   contents: write

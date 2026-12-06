@@ -28,13 +28,10 @@ from src.utils.file_operations import write_files_to_disk
 
 logger = get_logger(__name__)
 
-# Manual-run modes force the named tasks to run regardless of their day schedule.
+# 'auto' follows each task's day schedule; 'all' runs every enabled task now.
 MODES = {
     'auto': set(),
     'all': {'new_apps', 'bug_fixes', 'improvements'},
-    'new_app_only': {'new_apps'},
-    'fix_bugs_only': {'bug_fixes'},
-    'improve_only': {'improvements'},
 }
 
 
