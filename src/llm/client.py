@@ -3,6 +3,7 @@ LLM client for open-source models served through OpenAI-compatible APIs
 (Groq, OpenRouter, Together AI, Hugging Face, Ollama, or any custom endpoint).
 """
 
+import time
 from typing import Optional, List, Dict
 from abc import ABC, abstractmethod
 from src.utils.logger import get_logger
@@ -86,8 +87,10 @@ class OpenAICompatibleClient(LLMClient):
         model: str,
         base_url: Optional[str] = None,
         max_retries: int = 5,
-        timeout: float = 120.0,
-        extra_body: Optional[dict] = None
+        timeout: float = 600.0,
+        extra_body: Optional[dict] = None,
+        min_max_tokens: Optional[int] = None,
+        empty_reply_retries: int = 3
     ):
         try:
             from openai import OpenAI
@@ -103,6 +106,8 @@ class OpenAICompatibleClient(LLMClient):
         )
         self.model = model
         self.extra_body = extra_body
+        self.min_max_tokens = min_max_tokens
+        self.empty_reply_retries = empty_reply_retries
 
     def generate(
         self,
@@ -130,19 +135,32 @@ class OpenAICompatibleClient(LLMClient):
             full_messages.append({"role": "system", "content": system_prompt})
         full_messages.extend(messages)
 
+        if self.min_max_tokens:
+            max_tokens = max(max_tokens, self.min_max_tokens)
+
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=full_messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                extra_body=self.extra_body
-            )
+            for attempt in range(self.empty_reply_retries + 1):
+                response = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=full_messages,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    extra_body=self.extra_body
+                )
+                # Some providers (e.g. OpenRouter free models) occasionally answer 200 with no choices.
+                if response.choices:
+                    break
+                if attempt == self.empty_reply_retries:
+                    raise RuntimeError(f"{self.model} returned an empty reply {attempt + 1} times")
+                wait = 5 * (attempt + 1)
+                logger.warning(f"Empty reply from {self.model}, retrying in {wait}s")
+                time.sleep(wait)
+
             choice = response.choices[0]
             if choice.finish_reason == "length":
                 logger.warning(
                     f"Response from {self.model} was cut off at max_tokens={max_tokens}; "
-                    "lower LLM_REASONING_EFFORT"
+                    "raise LLM_MAX_TOKENS or lower LLM_REASONING_EFFORT"
                 )
             return choice.message.content or ""
         except Exception as e:
@@ -174,7 +192,8 @@ def create_llm_client(
     api_key: str,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
-    reasoning_effort: Optional[str] = None
+    reasoning_effort: Optional[str] = None,
+    min_max_tokens: Optional[int] = None
 ) -> LLMClient:
     """
     Create an LLM client. `provider` is a preset name (groq, openrouter, together,
@@ -187,12 +206,13 @@ def create_llm_client(
             api_key,
             chosen_model,
             base_url or preset["base_url"],
-            extra_body=_reasoning_body(provider, chosen_model, reasoning_effort)
+            extra_body=_reasoning_body(provider, chosen_model, reasoning_effort),
+            min_max_tokens=min_max_tokens
         )
     if provider in ("custom", "openai"):
         if not model:
             raise ValueError(f"LLM_MODEL is required for provider '{provider}'")
-        return OpenAICompatibleClient(api_key, model, base_url)
+        return OpenAICompatibleClient(api_key, model, base_url, min_max_tokens=min_max_tokens)
     raise ValueError(
         f"Unsupported LLM provider: {provider}. "
         f"Choose one of: {', '.join(PROVIDER_PRESETS)}, custom"

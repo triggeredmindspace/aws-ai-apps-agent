@@ -61,6 +61,30 @@ class TestCreateLLMClient(unittest.TestCase):
             {"role": "user", "content": "hi"},
         ])
 
+    def test_min_max_tokens_raises_small_requests(self):
+        from src.llm.client import create_llm_client
+        client = create_llm_client("openrouter", "key", "m", min_max_tokens=16384)
+        fake = mock.MagicMock()
+        fake.choices[0].message.content = "ok"
+        fake.choices[0].finish_reason = "stop"
+        with mock.patch.object(client.client.chat.completions, "create", return_value=fake) as create:
+            client.generate("hi", max_tokens=2048)
+        self.assertEqual(create.call_args.kwargs["max_tokens"], 16384)
+
+    def test_empty_reply_is_retried_then_raises(self):
+        from src.llm.client import create_llm_client
+        client = create_llm_client("openrouter", "key", "m")
+        good = mock.MagicMock()
+        good.choices[0].message.content = "ok"
+        good.choices[0].finish_reason = "stop"
+        empty = mock.MagicMock(choices=None)
+        with mock.patch("src.llm.client.time.sleep"):
+            with mock.patch.object(client.client.chat.completions, "create", side_effect=[empty, good]):
+                self.assertEqual(client.generate("hi"), "ok")
+            with mock.patch.object(client.client.chat.completions, "create", return_value=empty):
+                with self.assertRaises(RuntimeError):
+                    client.generate("hi")
+
 
 class TestLLMConfig(unittest.TestCase):
     def test_defaults_to_groq(self):
@@ -69,6 +93,7 @@ class TestLLMConfig(unittest.TestCase):
             llm = Config()._load_llm_config()
         self.assertEqual(llm.provider, "groq")
         self.assertIsNone(llm.model)
+        self.assertIsNone(llm.max_tokens)
 
     def test_reads_env(self):
         from src.config import Config

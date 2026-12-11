@@ -49,7 +49,8 @@ class DailyIterator:
             self.config.llm.api_key,
             self.config.llm.model,
             self.config.llm.base_url,
-            self.config.llm.reasoning_effort
+            self.config.llm.reasoning_effort,
+            self.config.llm.max_tokens
         )
         self.state = StateManager(self.config.project_root / 'data' / 'state.json')
         self.registry = AppRegistry(self.config.project_root / 'data' / 'app_registry.json')
