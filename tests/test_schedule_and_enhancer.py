@@ -130,3 +130,36 @@ class TestNoPlaceholderApps(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 it.run()
         it._generate_new_apps.assert_not_called()
+
+
+class TestCodeChecks(unittest.TestCase):
+    def test_extract_handles_missing_closing_fence(self):
+        from src.utils.code_checks import extract_python
+        self.assertEqual(extract_python("```python\nimport os\nx = 1"), "import os\nx = 1")
+        self.assertEqual(extract_python("Here:\n```python\nx = 1\n```\nDone"), "x = 1")
+        self.assertEqual(extract_python("x = 1"), "x = 1")
+
+    def test_problem_detection(self):
+        from src.utils.code_checks import python_problem
+        self.assertIsNone(python_problem("x = 1\n"))
+        self.assertIn("invalid Python", python_problem("    x = 1\n  y = 2\n"))
+        self.assertIn("fragment", python_problem("x = 1\n", original="x = 1\n" * 50))
+
+    def test_bug_fixer_rejects_fragment_and_keeps_original(self):
+        from src.quality.bug_fixer import BugFixer
+        llm = mock.MagicMock()
+        llm.generate.return_value = "```python\nstop_reason = None\n        if x:\n```"
+        with tempfile.TemporaryDirectory() as d:
+            app = Path(d)
+            (app / "app.py").write_text(ORIGINAL)
+            fixed = BugFixer(llm).fix_issues(app, [{"severity": "high", "issue": "x", "suggestion": "y"}])
+            self.assertEqual(fixed, [])
+            self.assertEqual((app / "app.py").read_text(), ORIGINAL)
+
+    def test_code_generator_rejects_truncated_app(self):
+        from src.generators.code_generator import CodeGenerator
+        llm = mock.MagicMock()
+        llm.generate_batch.return_value = {"app_code": "```python\ndef f(:\n", "readme": "r", "cloudformation": "c"}
+        idea = {"name": "Demo", "description": "d", "features": [], "aws_services": ["s3"]}
+        with self.assertRaises(RuntimeError):
+            CodeGenerator(llm).generate_app(idea, "rag_on_aws", Path("."))

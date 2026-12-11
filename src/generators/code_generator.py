@@ -7,6 +7,7 @@ from pathlib import Path
 from src.llm.client import LLMClient
 from src.llm.prompts import CodeGenerationPrompts
 from src.utils.logger import get_logger
+from src.utils.code_checks import extract_python, python_problem
 
 logger = get_logger(__name__)
 
@@ -65,7 +66,11 @@ class CodeGenerator:
         code = batch_results.get("app_code", "")
         if not code.strip():
             raise RuntimeError(f"LLM returned no application code for {idea['name']}")
-        files['app.py'] = self._extract_code_block(code)
+        app_code = extract_python(code)
+        problem = python_problem(app_code)
+        if problem:
+            raise RuntimeError(f"Generated app.py for {idea['name']} is unusable: {problem}")
+        files['app.py'] = app_code
 
         # 2. Requirements.txt (no LLM needed)
         files['requirements.txt'] = self._generate_requirements(idea)
@@ -219,27 +224,6 @@ aws cloudformation deploy \\
 echo "Deployment complete!"
 """
         return script
-
-    def _extract_code_block(self, text: str) -> str:
-        """Extract code from markdown code blocks"""
-        text = text.strip()
-
-        if '```python' in text:
-            start = text.find('```python') + len('```python')
-            end = text.find('```', start)
-            if end != -1:
-                return text[start:end].strip()
-        elif '```' in text:
-            start = text.find('```') + 3
-            # Skip language identifier if present
-            newline = text.find('\n', start)
-            if newline != -1:
-                start = newline + 1
-            end = text.find('```', start)
-            if end != -1:
-                return text[start:end].strip()
-
-        return text.strip()
 
     def _extract_yaml_block(self, text: str) -> str:
         """Extract YAML from markdown code blocks"""

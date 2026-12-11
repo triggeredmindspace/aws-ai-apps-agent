@@ -7,6 +7,7 @@ from pathlib import Path
 from src.llm.client import LLMClient
 from src.llm.prompts import BugFixPrompts
 from src.utils.logger import get_logger
+from src.utils.code_checks import extract_python, python_problem
 
 logger = get_logger(__name__)
 
@@ -70,8 +71,11 @@ class BugFixer:
                     max_tokens=self.max_tokens
                 )
 
-                # Extract code from response
-                fixed_code = self._extract_code(fixed_code)
+                fixed_code = extract_python(fixed_code)
+                problem = python_problem(fixed_code, code)
+                if problem:
+                    logger.warning(f"Rejected fix for '{issue.get('issue', '')[:60]}' in {file_path}: {problem}")
+                    continue
                 code = fixed_code
 
             # Write fixed code back
@@ -85,18 +89,3 @@ class BugFixer:
         except Exception as e:
             logger.error(f"Error fixing file {file_path}: {e}")
             return False
-
-    def _extract_code(self, text: str) -> str:
-        """Extract code from markdown blocks"""
-        text = text.strip()
-        if '```python' in text:
-            start = text.find('```python') + 9
-            end = text.find('```', start)
-            if end != -1:
-                return text[start:end].strip()
-        elif '```' in text:
-            start = text.find('```') + 3
-            end = text.find('```', start)
-            if end != -1:
-                return text[start:end].strip()
-        return text
