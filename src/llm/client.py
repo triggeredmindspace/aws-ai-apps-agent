@@ -36,6 +36,29 @@ PROVIDER_PRESETS = {
 }
 
 
+def _provider_error_detail(error: Exception) -> str:
+    """
+    Describe why the provider rejected a request. OpenRouter's own message is just
+    "Provider returned error"; the upstream host's reason is in error.metadata.
+    """
+    body = getattr(error, "body", None)
+    if isinstance(body, dict) and isinstance(body.get("error"), dict):
+        body = body["error"]
+    if not isinstance(body, dict):
+        return str(body)[:2000] if body else ""
+
+    metadata = body.get("metadata")
+    if not isinstance(metadata, dict):
+        metadata = {}
+    fields = {
+        "code": body.get("code"),
+        "message": body.get("message"),
+        "upstream provider": metadata.get("provider_name"),
+        "upstream error": metadata.get("raw"),
+    }
+    return ", ".join(f"{name}: {str(value)[:2000]}" for name, value in fields.items() if value)
+
+
 class LLMClient(ABC):
     """Abstract base class for LLM clients"""
 
@@ -165,6 +188,13 @@ class OpenAICompatibleClient(LLMClient):
             return choice.message.content or ""
         except Exception as e:
             logger.error(f"LLM API error ({self.model}): {e}")
+            detail = _provider_error_detail(e)
+            if detail:
+                logger.error(f"Provider error detail: {detail}")
+                logger.error(
+                    f"Request settings: max_tokens={max_tokens}, temperature={temperature}, "
+                    f"extra_body={self.extra_body}"
+                )
             raise
 
 
