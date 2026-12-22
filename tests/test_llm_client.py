@@ -85,6 +85,37 @@ class TestCreateLLMClient(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     client.generate("hi")
 
+    def test_provider_rejection_logs_upstream_reason(self):
+        import httpx2 as httpx
+        from openai import BadRequestError, OpenAI
+        from src.llm.client import create_llm_client
+        body = {"error": {
+            "code": 400,
+            "message": "Provider returned error",
+            "metadata": {"provider_name": "SomeHost", "raw": "max_tokens is too large"},
+        }}
+        client = create_llm_client("openrouter", "key", "m")
+        transport = httpx.MockTransport(lambda request: httpx.Response(400, json=body))
+        client.client = OpenAI(
+            api_key="key", base_url="https://example.com/v1", http_client=httpx.Client(transport=transport)
+        )
+        with self.assertLogs("src.llm.client", level="ERROR") as logs:
+            with self.assertRaises(BadRequestError):
+                client.generate("hi", max_tokens=200)
+        output = "\n".join(logs.output)
+        self.assertIn("SomeHost", output)
+        self.assertIn("max_tokens is too large", output)
+        self.assertIn("max_tokens=200", output)
+
+    def test_error_detail_tolerates_missing_or_odd_bodies(self):
+        from src.llm.client import _provider_error_detail
+        self.assertEqual(_provider_error_detail(ValueError("x")), "")
+        for body, expected in [(None, ""), ("bad gateway", "bad gateway"),
+                               ({"message": "no", "metadata": None}, "message: no")]:
+            error = ValueError("x")
+            error.body = body
+            self.assertEqual(_provider_error_detail(error), expected)
+
 
 class TestLLMConfig(unittest.TestCase):
     def test_defaults_to_groq(self):
